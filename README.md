@@ -155,3 +155,31 @@ server {
 - List processes: `./node_modules/pm2/bin/pm2 list`
 - Monitor processes: `./node_modules/pm2/bin/pm2 monit`
 - Logs & live log: `./node_modules/pm2/bin/pm2 logs`
+
+## Payload rules (2.1.0)
+
+This proxy creates sign requests with the credentials of your xApp, so a request shows up in Xaman under the name of
+your xApp. The proxy therefore does not forward a payload request as it is:
+
+- A `SignIn` can always be created.
+- Every other transaction needs `txjson.Account`, and that account must have **signed a `SignIn` in the same session**.
+  The proxy learns this when your xApp reads the resolved SignIn (`GET /payload/<uuid>`), so: create the SignIn,
+  open it, read it, then create the transaction. The account the xApp was opened with does not count (it can be a
+  read-only account).
+- Only the transaction types that are enabled for the xApp. Default: `SignIn` only. Enable more with
+  `XAPP_PAYLOAD_TYPES=SignIn,Payment` (all xApps) or `XAPP_TYPES_<api key with _ instead of ->=SignIn,AccountDelete`
+  (one xApp).
+- Only `txjson` and the options `submit`, `multisign`, `expire`, `signers` go to the platform. `user_token`,
+  `return_url`, `custom_meta` and everything else is dropped.
+- `GET /payload/<uuid>` works for the sign requests of the own session only, and `application.issued_user_token` is
+  not in the answer.
+- Nothing that is a credential is logged (session tokens, API keys, platform answers).
+
+Sessions live in the memory of the process: run **one** instance (see `pm2.config.js`). After a restart a user starts
+the flow of the xApp again.
+
+## Tests
+
+    npm ci && npm test
+
+Node 22 or newer.
